@@ -1,95 +1,94 @@
+<div align="center">
+
+<img src="docs/images/code-spaces-icon.png" width="120" height="120" alt="VS Code Spaces" />
+
 # VS Code Spaces
 
-<p align="center">
-  <img src="docs/images/code-spaces-icon.png" width="128" height="128" alt="VS Code Spaces Logo" />
-</p>
+**Multiple full VS Code workspaces inside a single OS window frame.**  
+*Zero workspace reload · Persistent PTYs & AI agents · Background throttling · Native SSH Spaces*
 
-<p align="center">
-  <strong>Multiple full workspaces in a single OS window.</strong><br>
-  Zero workspace reloading. Zero state loss. Background resource optimization. Native SSH Spaces.
-</p>
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE.txt)
+[![Version](https://img.shields.io/badge/Version-1.145.0-informational?style=for-the-badge)](CHANGELOG.md)
+[![Node](https://img.shields.io/badge/Node-24.18.0-339933?style=for-the-badge&logo=node.js&logoColor=white)](.nvmrc)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey?style=for-the-badge)](#quick-start)
 
-<p align="center">
-  <a href="#why-vs-code-spaces">Why Spaces</a> •
+[![GitHub Stars](https://img.shields.io/github/stars/Lokknath/vscode-spaces?style=social)](https://github.com/Lokknath/vscode-spaces/stargazers)
+[![GitHub Issues](https://img.shields.io/github/issues/Lokknath/vscode-spaces)](https://github.com/Lokknath/vscode-spaces/issues)
+[![GitHub Last Commit](https://img.shields.io/github/last-commit/Lokknath/vscode-spaces)](https://github.com/Lokknath/vscode-spaces/commits/main)
+
+<p>
+  <a href="#overview">Overview</a> •
   <a href="#key-features">Features</a> •
   <a href="#architecture">Architecture</a> •
-  <a href="#quick-start--installation">Quick Start</a> •
-  <a href="#daily-workflows">Workflows</a> •
-  <a href="#ssh-spaces--remote-development">SSH Spaces</a> •
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#ssh-spaces">SSH Spaces</a> •
   <a href="#keyboard-shortcuts">Shortcuts</a> •
-  <a href="#settings-reference">Settings</a>
+  <a href="#settings-reference">Settings</a> •
+  <a href="#contributing">Contributing</a>
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/version-1.145.0-blue.svg" alt="Version 1.145.0">
-  <img src="https://img.shields.io/badge/node-24.18.0-brightgreen.svg" alt="Node 24.18.0">
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg" alt="Platforms">
-  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License MIT">
-  <img src="https://img.shields.io/badge/spaces-zero--reload-brightgreen.svg" alt="Zero Reload">
-</p>
+</div>
 
 ---
 
-## Why VS Code Spaces?
+## Overview
 
 <p align="center">
   <img src="docs/images/vscode-spaces-hero.png" width="100%" alt="VS Code Spaces Interface" />
 </p>
 
-Traditional editor workflows force a frustrating compromise:
+Opening many repositories normally leaves two poor choices: **window sprawl** across Mission Control / Task Switchers, or **folder reloads** that tear down running terminals, dev watchers, and long-running AI agent sessions.
 
-| Workflow | Desktop Clutter | State & Terminal Survival | Extension Isolation | Background CPU |
+**VS Code Spaces** solves both by keeping each workspace in its own isolated runtime ("Space") behind **one visible OS window frame**. Switching between projects, Git worktrees, empty scratchpads, and Remote-SSH servers is instantaneous with zero state loss.
+
+| Workflow | OS Window Clutter | State & Terminal Survival | Extension Isolation | Background CPU |
 |---|---|---|---|---|
-| **Multiple OS Windows** | Clutters Mission Control, Dock & `⌘ Tab` | Kept alive | Isolated | Full active rendering per window |
+| **Multiple OS Windows** | Sprawl across Mission Control & Dock | Kept alive | Isolated | Full active rendering per window |
 | **Single-Window Folder Reload** | 1 window | Destroys terminals, dev servers & undo stack | Reloaded on every switch | N/A |
-| **Multi-Root Workspaces** | 1 window | Merged view | Shared extension host, noisy SCM & searches | Single window |
+| **Multi-Root Workspaces** | 1 window | Merged view | Shared extension host, noisy search & SCM | Single window |
 | **VS Code Spaces** | **1 visible OS window frame** | **Zero reload — terminals, AI agents & editors stay live** | **100% isolated Extension Host & storage per Space** | **Hidden local renderers throttled (~0% UI CPU)** |
-
-**VS Code Spaces** gives each project, Git worktree, or remote SSH server its own isolated workspace runtime ("Space") while displaying only the active Space inside a shared OS window frame. Switching Spaces is instant with zero reload.
 
 ---
 
 ## Key Features
 
-- **Single Visible Window Frame**: Keep your desktop, Dock, and Mission Control uncluttered while working across 5+ concurrent projects, empty scratchpads, or remote servers.
-- **Instant Zero-Reload Switching**: Editor tabs, cursor positions, undo stacks, git views, search results, and extensions remain mounted and untouched across switches.
-- **Persistent Terminals & Long-Running Tasks**: Dev servers (`tsc -w`, `npm run dev`), test watchers, and AI CLI agents stay alive inside global PTY sessions even while their Space is hidden.
-- **Background Resource Optimization Engine**:
-  - Local hidden Spaces have Chromium compositing hidden and renderer timers throttled (`setBackgroundThrottling(true)`), keeping background UI CPU minimal while extension hosts and terminals keep running.
-  - Background **Remote / SSH Spaces** intentionally skip renderer throttling so SSH WebSocket keepalives and dynamic port forwarding never stall when you switch to a local Space.
-  - Close finished Spaces anytime with **Close Inactive Spaces** to immediately reclaim memory.
-- **Unified Add New Space Picker (`+`)**: Launch a **New Empty Space**, **Open Folder as New Space**, **Open Remote / SSH as New Space**, **Create Space from Git Worktree**, or **Open Workspace as New Space** from the title bar `+` button.
-- **Git Worktree Spaces**: Spin up an isolated Git worktree for any branch (`<repo>-worktree-<branch>`) directly from the Spaces picker without stashing or interrupting your main checkout.
-- **Native macOS App Bundle & Full-Screen Support**: Includes `CodeSpaces.icns`, `/Applications/VS Code Spaces.app`, `code-spaces` CLI, native macOS full-screen (`window.nativeFullScreen: true`), Dock reveal, and state persistence across restarts.
+- **Single Visible Window Frame** — Keep Mission Control and your Dock clean while juggling 5+ active projects, scratchpads, and SSH workspaces.
+- **Instant Zero-Reload Switching** — Editor tabs, cursor history, undo stacks, SCM panels, and extensions stay mounted and ready across switches.
+- **Persistent Terminals & Background Tasks** — Compilers (`tsc -w`, `npm run dev`), Docker logs, test runners, and AI CLI agents run continuously in shared PTY sessions while hidden.
+- **Resource Optimization Engine** —
+  - Local background Spaces are hidden from OS compositing and throttled (`setBackgroundThrottling(true)`), reducing idle UI CPU to ~0% while preserving isolated Extension Hosts and terminals.
+  - Remote **SSH Spaces** (`window.remoteAuthority`) skip renderer throttling so WebSocket keepalives and dynamic port forwarding never stall when you switch to a local project.
+  - Run **Spaces: Close Inactive Spaces** anytime to silently close background Spaces and reclaim RAM.
+- **Unified Add New Space Picker (`+`)** — Create a **New Empty Space**, **Open Folder**, **Open Remote / SSH**, **Create Space from Git Worktree**, or **Open Workspace** directly from the title bar.
+- **Git Worktree Spaces** — Spin up isolated branch worktrees (`<repo>-worktree-<branch>`) side-by-side without stashing uncommitted work.
+- **Native macOS Integration** — Branded bundle (`/Applications/VS Code Spaces.app`), `code-spaces` CLI, native macOS full-screen support (`window.nativeFullScreen: true`), Dock attention bounce, and startup Space restoration.
 
 ---
 
 ## Architecture
 
 <p align="center">
-  <img src="docs/images/vscode-spaces-architecture.png" width="100%" alt="VS Code Spaces Architecture Diagram" />
+  <img src="docs/images/vscode-spaces-architecture.png" width="100%" alt="VS Code Spaces Architecture" />
 </p>
 
-### How Spaces Work Under the Hood
+1. **Process Isolation**: Each Space wraps a `CodeWindow` with an independent renderer, Extension Host utility process, and workspace storage (`state.vscdb`), preventing extension singletons or LSPs from colliding.
+2. **Zero-Reload Window Swapping**: `SpacesMainService` synchronizes frame bounds and swaps window visibility without `UnloadReason.LOAD`, tracking `fullScreenSpaces` cleanly across `native` and `simple` macOS full-screen transitions.
+3. **PTY Host Continuity & Canvas Refresh**: Terminal processes remain bound by workspace ID in the global PTY host. Switching back to a Space triggers typed xterm refreshes (`xterm.refresh(...)` / `forceRedraw()`) so buffered output renders cleanly without blank canvases.
+4. **Attention Surfacing & Silent Cleanup**: Hidden modal/attention prompts surface indicators on the active Space title bar badge and bounce the Dock icon; background cleanup closes inactive Spaces silently unless a dirty file veto requires focus.
 
-1. **Process Isolation**: Each Space wraps a `CodeWindow` with its own renderer process, isolated Extension Host utility process, and workspace storage (`state.vscdb`), preventing extension singleton or language-server collisions.
-2. **Zero-Reload Window Swapping**: `SpacesMainService` synchronizes frame bounds and swaps visibility without unloading (`UnloadReason.LOAD`), tracking `fullScreenSpaces` cleanly across transitions (`native` and `simple` macOS full-screen).
-3. **PTY Host Continuity & Canvas Refresh**: Integrated terminal processes remain bound to the shared PTY host by workspace ID. When returning to a Space, `SpacesContribution` refreshes active xterm views (`xterm.refresh(...)` / `forceRedraw()`) so buffered background output renders cleanly without blank canvases.
-4. **Attention Surfacing & Silent Cleanup**: Background modal dialogs or attention requests surface indicators on the active Space's title bar badge and bounce the Dock icon until you switch back. Finished background Spaces can be closed silently without flashing each window.
-
-For deep design details, see [Spaces Architecture Notes](docs/spaces-architecture-notes.md).
+> See [Spaces Architecture Notes](docs/spaces-architecture-notes.md) for full implementation details.
 
 ---
 
-## Quick Start & Installation
+## Quick Start
 
 ### Prerequisites
 
-- **Node.js**: `24.18.0` (matches [`.nvmrc`](.nvmrc))
-- **macOS**: Xcode Command Line Tools + Python 3 (for native modules and icon packaging)
-- **Git**: Installed on `PATH`
+- **Node.js**: `24.18.0` (matching [`.nvmrc`](.nvmrc))
+- **macOS**: Xcode Command Line Tools + Python 3
+- **Git**: Available on `PATH`
 
-### Option 1: Install macOS App Bundle (Recommended on macOS)
+### 1. Build & Install macOS App Bundle *(Recommended on macOS)*
 
 ```bash
 git clone https://github.com/Lokknath/vscode-spaces.git
@@ -101,15 +100,16 @@ npm run build-fast-extensions
 ./scripts/install-mac-app.sh
 ```
 
-This builds and codesigns `/Applications/VS Code Spaces.app`, registers LaunchServices/Spotlight metadata, and installs the `code-spaces` CLI launcher (e.g. `~/.local/bin/code-spaces`).
+This codesigns and installs `/Applications/VS Code Spaces.app`, registers LaunchServices/Spotlight metadata, and installs the `code-spaces` CLI (e.g. `~/.local/bin/code-spaces`).
 
-Launch from anywhere:
+Launch a folder or workspace from anywhere:
 
 ```bash
 code-spaces ~/my-project
 ```
 
-### Option 2: Run Directly From Sources (macOS / Linux / Windows)
+<details>
+<summary><strong>Run Directly From Sources (macOS / Linux / Windows)</strong></summary>
 
 ```bash
 git clone https://github.com/Lokknath/vscode-spaces.git
@@ -120,38 +120,45 @@ npm run transpile-client
 npm run build-fast-extensions
 ```
 
-Then start VS Code Spaces:
-
 - **macOS**: `./code-spaces ~/my-project`
 - **Linux**: `./scripts/code.sh ~/my-project`
 - **Windows**: `.\scripts\code.bat C:\path\to\project`
+
+</details>
 
 ---
 
 ## Daily Workflows
 
-- **Switch Spaces**: Click any Space pill in the title bar or press <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>S</kbd> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> on Linux/Windows), or jump straight to Spaces 1–9 with <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>1</kbd>–<kbd>9</kbd>.
-- **Bounce Between Two Projects**: Press <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Tab</kbd> to toggle to your previously active Space.
-- **Create or Attach a New Space**: Click <kbd>+</kbd> in the Spaces title bar (or run **Spaces: Add New Space...**) to pick an empty Space, local folder, multi-root workspace, SSH host, or fresh Git worktree branch.
-- **Manage / Clean Up**: Press <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>M</kbd> to rename, open on GitHub, or close Spaces, or run **Spaces: Close Inactive Spaces** to close all hidden Spaces and reclaim RAM while keeping only the active Space open.
+| Goal | Action |
+|---|---|
+| **Add a New Space** | Click **`+`** in the title bar or run **Spaces: Add New Space...** |
+| **Switch Between Spaces** | Click a pill in the title bar, press <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>S</kbd>, or <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>1</kbd>–<kbd>9</kbd> |
+| **Bounce Between Last 2 Spaces** | Press <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Tab</kbd> |
+| **Manage / Rename / GitHub / Close** | Press <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>M</kbd> |
+| **Reclaim Memory** | Command Palette → **Spaces: Close Inactive Spaces** |
 
 ---
 
-## SSH Spaces & Remote Development
+## SSH Spaces
 
-VS Code Spaces supports Remote-SSH development inside Spaces without requiring proprietary Microsoft signing binaries:
+Connect to remote Linux/macOS hosts directly as isolated Spaces without requiring proprietary signing binaries:
 
-- **Direct SSH CLI Launch**:
-  ```bash
-  code-spaces --remote ssh-remote+prod-server /var/www/application
-  ```
-- **From Inside the Editor**: Run **Remote-SSH: Connect to Host...** or choose **Open Remote / SSH as New Space...** from the <kbd>+</kbd> menu.
-- **Built-in Reliability Fixes**:
-  - Defaults `remote.SSH.useExecServer` to `false` and automatically patches compatible Remote-SSH / Minimatch modules for `Include` SSH config wildcards.
-  - Safely clones `process.env` across shell-env IPC fallbacks and preserves `--remote ssh-remote+<host> <path>` arguments in the bundled `.app` launcher.
-  - Keeps remote Spaces exempt from background renderer throttling so SSH tunnels and dynamic port forwarding remain responsive across Space switches.
+```bash
+code-spaces --remote ssh-remote+prod-server /var/www/application
+```
 
-Read the full [SSH Spaces Guide](docs/ssh-spaces-guide.md) for setup and troubleshooting details.
+Or select **Remote-SSH: Connect to Host...** / **Open Remote / SSH as New Space...** inside the editor.
+
+<details>
+<summary><strong>Built-in Remote-SSH & Launcher Compatibility Highlights</strong></summary>
+
+- Defaults `remote.SSH.useExecServer` to `false` and automatically patches compatible Remote-SSH / Minimatch exports for `Include` SSH config wildcards.
+- Clones `process.env` cleanly on shell-env IPC fallbacks and sets `VSCODE_SPACES_BUNDLED=1` so `--remote ssh-remote+<host> <path>` preserves both authority and folder path.
+- Skips `setBackgroundThrottling(true)` on remote-authority windows so background SSH tunnels and dynamic port forwarding stay responsive.
+- Full guide: [SSH Spaces Guide](docs/ssh-spaces-guide.md).
+
+</details>
 
 ---
 
@@ -172,7 +179,7 @@ Read the full [SSH Spaces Guide](docs/ssh-spaces-guide.md) for setup and trouble
 
 ## Settings Reference
 
-Default configuration populated non-destructively by the launchers in your `settings.json`:
+Default configuration populated non-destructively (preserving comments and user overrides) by the launchers:
 
 ```jsonc
 {
@@ -193,29 +200,33 @@ Default configuration populated non-destructively by the launchers in your `sett
 
 ## Verification & Testing
 
-- **Spaces Unit Tests**:
-  ```bash
-  ./scripts/test.sh --grep "Spaces"
-  ```
-- **Lint & Shell Syntax Checks**:
-  ```bash
-  npx eslint src/vs/platform/spaces/ src/vs/workbench/contrib/spaces/ src/vs/workbench/services/spaces/
-  bash -n code-spaces resources/darwin/bin/code-spaces-mac scripts/install-mac-app.sh test/spaces/test-like-user.sh
-  ```
-- **Live Lifecycle & Multi-Space Stress Tests** *(launches real Electron windows in an isolated temp profile)*:
-  ```bash
-  ./test/spaces/test-like-user.sh
-  node --experimental-strip-types test/spaces/stressSpaces.ts --self-hosted
-  ```
+```bash
+# 1. Headless unit & lifecycle tests (69 tests)
+./scripts/test.sh --grep "Spaces"
+
+# 2. TypeScript lint & launcher syntax verification
+npx eslint src/vs/platform/spaces/ src/vs/workbench/contrib/spaces/ src/vs/workbench/services/spaces/
+bash -n code-spaces resources/darwin/bin/code-spaces-mac scripts/install-mac-app.sh test/spaces/test-like-user.sh
+
+# 3. Live multi-Space GUI & stress tests (isolated temp profile)
+./test/spaces/test-like-user.sh
+node --experimental-strip-types test/spaces/stressSpaces.ts --self-hosted
+```
 
 ---
 
-## Contributing & Support
+## Project Policies & Documentation
 
-- **Bug Reports & Feature Requests**: [Open an issue](https://github.com/Lokknath/vscode-spaces/issues)
-- **Contributing Guidelines**: See [CONTRIBUTING.md](CONTRIBUTING.md) and [Coding Guidelines](.github/copilot-instructions.md)
+| Document | Purpose |
+|---|---|
+| [LICENSE.txt](LICENSE.txt) | MIT License & copyright attribution |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Build setup, coding conventions, PR & verification checklist |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Contributor Covenant v2.1 community standards |
+| [SECURITY.md](SECURITY.md) | Supported versions & private vulnerability reporting policy |
+| [SUPPORT.md](SUPPORT.md) | Troubleshooting tips & issue filing channels |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes & change history |
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE.txt).
-Built on Code - OSS. Visual Studio Code and Code - OSS are trademarks of Microsoft Corporation.
+Licensed under the [MIT License](LICENSE.txt).  
+Built on open-source Code - OSS. Visual Studio Code and Code - OSS are trademarks of Microsoft Corporation.

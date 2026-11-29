@@ -2,27 +2,24 @@
 
 Thank you for your interest in contributing to **VS Code Spaces**!
 
-This repository is a fork of open-source Code - OSS built around single-frame multi-workspace orchestration (**Spaces**), background resource optimization, and Remote-SSH support.
+This repository is an MIT-licensed fork of open-source Code - OSS built around single-frame multi-workspace orchestration (**Spaces**), background resource optimization, and Remote-SSH support. By participating, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ---
 
-## Reporting Issues
+## Reporting Bugs & Suggesting Features
 
-Before opening an issue on [GitHub Issues](https://github.com/Lokknath/vscode-spaces/issues), please search existing issues to avoid duplicates.
+Before opening an issue on [GitHub Issues](https://github.com/Lokknath/vscode-spaces/issues), please review [SUPPORT.md](SUPPORT.md) and search existing issues to avoid duplicates.
 
-When submitting a bug report, include:
-- **Version / Commit**: `git rev-parse --short HEAD` (or *About VS Code Spaces*)
-- **Operating System** and **Launch Mode** (`VS Code Spaces.app`, `code-spaces`, or `./scripts/code.sh`)
-- **Workspace Context**: Local folder, Git worktree, empty Space, or SSH Remote
-- **Steps to Reproduce** along with expected vs. actual behavior
-- Relevant logs from **Help → Toggle Developer Tools** or the session `main.log`
+- **Bug Report**: [File via template](https://github.com/Lokknath/vscode-spaces/issues/new?template=bug_report.yml)
+- **Feature Request**: [Suggest an enhancement](https://github.com/Lokknath/vscode-spaces/issues/new?template=feature_request.yml)
+- **Security Vulnerability**: Please report privately via [Security Advisories](https://github.com/Lokknath/vscode-spaces/security/advisories/new) (see [SECURITY.md](SECURITY.md))
 
 ---
 
 ## Development Setup
 
 ### Prerequisites
-- **Node.js**: `24.18.0` (see [`.nvmrc`](.nvmrc))
+- **Node.js**: `24.18.0` (matching [`.nvmrc`](.nvmrc))
 - **macOS**: Xcode Command Line Tools + Python 3
 - **Git**
 
@@ -37,7 +34,7 @@ npm run transpile-client
 npm run build-fast-extensions
 ```
 
-To install/refresh the macOS bundle (`/Applications/VS Code Spaces.app`) and `code-spaces` CLI:
+Refresh `/Applications/VS Code Spaces.app` and the `code-spaces` CLI on macOS:
 
 ```bash
 ./scripts/install-mac-app.sh
@@ -45,38 +42,32 @@ To install/refresh the macOS bundle (`/Applications/VS Code Spaces.app`) and `co
 
 ---
 
-## Coding Guidelines & Verification
+## Verification Checklist
 
-Please review [`.github/copilot-instructions.md`](.github/copilot-instructions.md) for codebase architecture conventions and clean-layering rules.
+Please review [`.github/copilot-instructions.md`](.github/copilot-instructions.md) for codebase architecture conventions and clean-layering rules, then verify your changes before opening a pull request:
 
-Run these checks before opening a pull request:
+```bash
+# Client transpile
+npm run transpile-client
 
-1. **Client transpile**:
-   ```bash
-   npm run transpile-client
-   ```
-2. **ESLint on touched files**:
-   ```bash
-   npx eslint src/vs/platform/spaces/ src/vs/workbench/contrib/spaces/ src/vs/workbench/services/spaces/
-   ```
-3. **Shell syntax checks** (if launcher or packaging scripts changed):
-   ```bash
-   bash -n code-spaces resources/darwin/bin/code-spaces-mac scripts/install-mac-app.sh test/spaces/test-like-user.sh test/spaces/launch-validation.sh
-   ```
-4. **Spaces unit tests**:
-   ```bash
-   VSCODE_SKIP_PRELAUNCH=1 ./scripts/test.sh --grep "Spaces"
-   ```
-5. **End-to-end GUI validation** (launches temporary Electron windows cleanly in `/tmp`):
-   ```bash
-   ./test/spaces/test-like-user.sh
-   node --experimental-strip-types test/spaces/stressSpaces.ts --self-hosted
-   ```
+# ESLint on touched TypeScript files
+npx eslint src/vs/platform/spaces/ src/vs/workbench/contrib/spaces/ src/vs/workbench/services/spaces/
+
+# Shell syntax checks (if launcher/packaging scripts changed)
+bash -n code-spaces resources/darwin/bin/code-spaces-mac scripts/install-mac-app.sh test/spaces/test-like-user.sh test/spaces/launch-validation.sh
+
+# Headless Spaces unit tests
+VSCODE_SKIP_PRELAUNCH=1 ./scripts/test.sh --grep "Spaces"
+
+# Live GUI verification (launches isolated temporary windows)
+./test/spaces/test-like-user.sh
+node --experimental-strip-types test/spaces/stressSpaces.ts --self-hosted
+```
 
 ---
 
-## Pull Requests
+## Pull Requests & Licensing
 
-- Branch from `main`.
-- Keep commits focused and well-scoped.
-- Update [README.md](README.md) or [docs/](docs/) when adding user-facing commands, shortcuts, or settings.
+- Branch from `main` and keep commits focused.
+- Update [README.md](README.md), [CHANGELOG.md](CHANGELOG.md), or [docs/](docs/) when changing user-facing features, settings, or commands.
+- All contributions submitted to this repository are licensed under the [MIT License](LICENSE.txt).

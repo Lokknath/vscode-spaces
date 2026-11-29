@@ -1,8 +1,11 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Support & Troubleshooting Guide
+    url: https://github.com/Lokknath/vscode-spaces/blob/main/SUPPORT.md
+    about: Setup checklist, log locations, and quick fixes before filing an issue.
   - name: SSH Spaces Guide
     url: https://github.com/Lokknath/vscode-spaces/blob/main/docs/ssh-spaces-guide.md
     about: Troubleshooting and setup tips for SSH and remote workspaces in VS Code Spaces.
-  - name: Spaces Architecture Notes
-    url: https://github.com/Lokknath/vscode-spaces/blob/main/docs/spaces-architecture-notes.md
-    about: Learn how Spaces window isolation, PTY continuity, and throttling work.
+  - name: Security Vulnerability Report
+    url: https://github.com/Lokknath/vscode-spaces/security/advisories/new
+    about: Privately report security vulnerabilities without creating a public issue.

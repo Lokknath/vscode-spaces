@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest an improvement, UX enhancement, or new workflow for VS Code Spaces
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Concise description of the feature or improvement you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Motivation
+      description: How does your current multi-workspace workflow fall short today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Optional UI, command palette action, setting, or shortcut details.
+    validations:
+      required: false

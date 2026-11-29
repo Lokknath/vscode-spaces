@@ -1,0 +1,85 @@
+name: Bug Report
+description: Report a bug, regression, or unexpected behavior in VS Code Spaces
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **VS Code Spaces**! Please search [open issues](https://github.com/Lokknath/vscode-spaces/issues) before filing a duplicate.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux
+        - Windows
+    validations:
+      required: true
+  - type: dropdown
+    id: launch_method
+    attributes:
+      label: Launch Method
+      options:
+        - VS Code Spaces.app (macOS bundle)
+        - code-spaces CLI
+        - ./scripts/code.sh (source build)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: workspace_type
+    attributes:
+      label: Space / Workspace Type
+      options:
+        - Local Folder
+        - Empty Space
+        - Git Worktree Space
+        - Multi-root Workspace (.code-workspace)
+        - SSH Remote (ssh-remote+)
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Version / Commit
+      description: Output of `git rev-parse --short HEAD` or Help > About
+      placeholder: "e.g. 9fa53049 (1.145.0)"
+    validations:
+      required: false
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear summary of what went wrong and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open Space A (`...`)
+        2. Switch to Space B (`...`)
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Screenshots
+      description: Paste relevant console output from Help > Toggle Developer Tools or `main.log`.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-flight Checks
+      options:
+        - label: I searched existing issues to make sure this is not a duplicate.
+          required: true
+        - label: This is not a security vulnerability (report security issues via Security Advisories instead).
+          required: true
