@@ -18,13 +18,13 @@
 
 <p>
   <a href="#overview">Overview</a> •
-  <a href="#key-features">Features</a> •
+  <a href="#why-teams--power-users-love-vs-code-spaces">Advantages & Use Cases</a> •
+  <a href="#exclusive-parallel-ai-sessions-across-workspaces">Parallel AI Sessions</a> •
   <a href="#architecture">Architecture</a> •
   <a href="#quick-start">Quick Start</a> •
   <a href="#ssh-spaces">SSH Spaces</a> •
   <a href="#keyboard-shortcuts">Shortcuts</a> •
-  <a href="#settings-reference">Settings</a> •
-  <a href="#contributing">Contributing</a>
+  <a href="#settings-reference">Settings</a>
 </p>
 
 </div>
@@ -47,6 +47,40 @@ Opening many repositories normally leaves two poor choices: **window sprawl** ac
 | **Single-Window Folder Reload** | 1 window | Destroys terminals, dev servers & undo stack | Reloaded on every switch | N/A |
 | **Multi-Root Workspaces** | 1 window | Merged view | Shared extension host, noisy search & SCM | Single window |
 | **VS Code Spaces** | **1 visible OS window frame** | **Zero reload — terminals, AI agents & editors stay live** | **100% isolated Extension Host & storage per Space** | **Hidden local renderers throttled (~0% UI CPU)** |
+
+---
+
+## Exclusive: Parallel AI Sessions Across Workspaces
+
+> **Run multiple independent AI coding agents simultaneously across separate workspaces — all inside one clean window frame.**
+
+Standard editors either terminate running terminal agents when you switch folders or mix extensions and files inside a single multi-root window. **VS Code Spaces** gives every workspace its own isolated JavaScript realm, Extension Host, storage database (`state.vscdb`), and uninterrupted PTY terminal sessions:
+
+- **Parallel Multi-Agent Execution**: Keep an AI session (such as **Claude Code**, **Codex CLI**, **Gemini CLI**, or chat extensions) actively editing, running tests, and streaming build output in *Space A (`backend-api`)* while you launch a second agent in *Space B (`frontend-web`)* or *Space C (`repo-worktree-auth`)* — **none of them pause, reload, or cross-contaminate context**.
+- **Zero Extension & Chat State Collisions**: Each Space runs an isolated Extension Host, so agent state, LSP indices, git status, and extension singletons stay strictly scoped to their workspace.
+- **Uninterrupted Background Streaming & Attention Alerts**: When a hidden Space's AI task finishes, hits a permission prompt, or spawns a modal confirmation, VS Code Spaces keeps the PTY alive, surfaces a title bar attention badge, and bounces the Dock icon without pulling you out of your active editor.
+- **Pair with Git Worktree Spaces**: Spawn 2–4 isolated Git worktrees from the **`+`** menu and run parallel AI tasks on separate branches concurrently inside a single window frame, without `git stash` or branch conflicts.
+
+---
+
+## Why Teams & Power Users Love VS Code Spaces
+
+### Core Advantages
+
+- **Single-Window Clarity with Multi-Window Power**: Replace 6–10 overlapping OS windows in Mission Control and `⌘ Tab` with one crisp window frame while retaining true per-workspace process isolation.
+- **CPU Efficiency Under Load**: Hidden local Spaces stop compositing and enable Chromium renderer timer throttling (`setBackgroundThrottling`), dropping background UI CPU to near zero while compilers, test watchers, and agents keep ticking at full speed.
+- **Always-On Remote Tunnels**: Background **Remote / SSH Spaces** bypass renderer throttling automatically so SSH keepalives and dynamic port forwarding remain responsive when you hop back to local work.
+- **Deterministic Clean Slate**: Finish a task or PR review and run **Spaces: Close Inactive Spaces** to tear down idle background processes and reclaim RAM in seconds.
+
+### Real-World Use Cases
+
+| Use Case | How VS Code Spaces Helps |
+|---|---|
+| **Parallel AI Agent Workflows** | Run separate Claude Code / Codex / Copilot sessions across microservices or Git worktree branches at the same time with zero context mixing and uninterrupted terminal execution. |
+| **Microservices & Full-Stack Dev** | Keep `api`, `web`, `mobile`, and `infra` open side-by-side with independent `tsc -w`, Docker Compose logs, and debuggers — switching in milliseconds with zero reload. |
+| **Zero-Interruption PR Reviews** | Open a colleague's PR in an isolated **Git Worktree Space** via `+`, run tests in its dedicated terminal, review diffs, and close that Space afterward without touching your main branch checkout. |
+| **Local + Production SSH Side-by-Side** | Connect to remote staging/prod Linux boxes over SSH in dedicated Spaces right next to your local docs and runbooks, keeping remote terminals and tunnels alive across switches. |
+| **Clean Focused Deep Work** | Use native macOS full-screen (`⌘ ⌃ F`) without fighting separate desktop Mission Control spaces for every repository — `SpacesMainService` preserves full-screen transitions seamlessly. |
 
 ---
 
@@ -225,6 +259,7 @@ node --experimental-strip-types test/spaces/stressSpaces.ts --self-hosted
 | [SECURITY.md](SECURITY.md) | Supported versions & private vulnerability reporting policy |
 | [SUPPORT.md](SUPPORT.md) | Troubleshooting tips & issue filing channels |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes & change history |
+| [.github/CODEOWNERS](.github/CODEOWNERS) | Required maintainer review rules (`@Lokknath`) |
 
 ## License
 
