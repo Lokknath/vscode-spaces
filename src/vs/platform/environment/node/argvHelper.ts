@@ -76,7 +76,8 @@ export function parseMainProcessArgv(processArgv: string[]): NativeParsedArgs {
 	}
 
 	// If dev, remove the first non-option argument: it's the app location
-	if (process.env['VSCODE_DEV']) {
+	// (unless launched from a packaged bootstrapper where no app path is passed on argv)
+	if (process.env['VSCODE_DEV'] && !process.env['VSCODE_SPACES_BUNDLED']) {
 		args = stripAppPath(args) || [];
 	}
 
@@ -92,7 +93,8 @@ export function parseCLIProcessArgv(processArgv: string[]): NativeParsedArgs {
 	let [, , ...args] = processArgv; // remove the first non-option argument: it's always the app location
 
 	// If dev, remove the first non-option argument: it's the app location
-	if (process.env['VSCODE_DEV']) {
+	// (unless launched from a packaged bootstrapper where no app path is passed on argv)
+	if (process.env['VSCODE_DEV'] && !process.env['VSCODE_SPACES_BUNDLED']) {
 		args = stripAppPath(args) || [];
 	}
 

@@ -1,7 +1,11 @@
-<!-- Thank you for submitting a Pull Request. Please:
-* Read our Pull Request guidelines:
-  https://github.com/microsoft/vscode/wiki/How-to-Contribute#pull-requests
-* Associate an issue with the Pull Request.
-* Ensure that the code is up-to-date with the `main` branch.
-* Include a description of the proposed changes and how to test them.
+<!-- Thank you for contributing to VS Code Spaces! Please include:
+* A clear summary of the changes and linked issue (if applicable)
+* How it was tested (e.g. `./scripts/test.sh --grep "Spaces"`, `npx eslint ...`, `bash -n ...`, `npm run transpile-client`)
 -->
+
+## Summary
+
+## Verification
+- [ ] `npm run transpile-client`
+- [ ] `npx eslint` on touched TypeScript files
+- [ ] `./scripts/test.sh --grep "Spaces"`

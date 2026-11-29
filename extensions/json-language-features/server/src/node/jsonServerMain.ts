@@ -30,7 +30,7 @@ function getHTTPRequestService(): RequestService {
 	return {
 		getContent(uri: string, _encoding?: string) {
 			const headers = { 'Accept-Encoding': 'gzip, deflate' };
-			return xhr({ url: uri, followRedirects: 5, headers }).then(response => {
+			return xhr({ url: uri, followRedirects: 5, headers }).then((response: XHRResponse) => {
 				return response.responseText;
 			}, (error: XHRResponse) => {
 				return Promise.reject(error.responseText || getErrorStatusDescription(error.status) || error.toString());

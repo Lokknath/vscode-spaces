@@ -1,8 +1,8 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Question
-    url: https://stackoverflow.com/questions/tagged/visual-studio-code
-    about: Please ask and answer questions here.
-  - name: Extension Development
-    url: https://github.com/microsoft/vscode-discussions/discussions
-    about: Please use this for extension development questions and ideas.
+  - name: SSH Spaces Guide
+    url: https://github.com/Lokknath/vscode-spaces/blob/main/docs/ssh-spaces-guide.md
+    about: Troubleshooting and setup tips for SSH and remote workspaces in VS Code Spaces.
+  - name: Spaces Architecture Notes
+    url: https://github.com/Lokknath/vscode-spaces/blob/main/docs/spaces-architecture-notes.md
+    about: Learn how Spaces window isolation, PTY continuity, and throttling work.

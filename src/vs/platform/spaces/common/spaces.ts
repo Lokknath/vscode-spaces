@@ -35,6 +35,8 @@ export interface ISpaceWorkspace {
 export interface ISpace {
 	readonly id: string;
 	readonly name: string;
+	/** User-assigned custom name, or `undefined` when using the derived default name. */
+	readonly customName?: string;
 	/** Identifier of the window that hosts this Space. */
 	readonly windowId: number;
 	/** `undefined` for an empty Space. */
@@ -61,6 +63,14 @@ export const enum SpaceOperationResult {
 	UnsupportedWindow = 'unsupportedWindow',
 	NativeFullScreen = 'nativeFullScreen',
 	OpenFailed = 'openFailed'
+}
+
+export interface ICloseSpaceOptions {
+	/**
+	 * When true, closes the Space's window without activating/revealing it first.
+	 * If a dirty-state prompt is shown, the Space will still be revealed automatically.
+	 */
+	readonly silent?: boolean;
 }
 
 export interface ISpaceOperationResult {
@@ -96,7 +106,7 @@ export interface ICommonSpacesService {
 	switchToSpace(spaceId: string): Promise<ISpaceOperationResult>;
 
 	/** Closes the Space's window through the regular window lifecycle (may be vetoed, e.g. for unsaved changes). */
-	closeSpace(spaceId: string): Promise<ISpaceOperationResult>;
+	closeSpace(spaceId: string, options?: ICloseSpaceOptions): Promise<ISpaceOperationResult>;
 
 	renameSpace(spaceId: string, name: string): Promise<ISpaceOperationResult>;
 

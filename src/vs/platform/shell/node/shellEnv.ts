@@ -72,14 +72,15 @@ export async function getResolvedShellEnv(configurationService: IConfigurationSe
 				if (typeof configuredTimeoutValue === 'number') {
 					timeoutValue = clamp(configuredTimeoutValue, 1, 120) * 1000 /* convert from seconds */;
 				} else if (process.env['PATH']) {
-					timeoutValue = 2500; // accelerate resolution when PATH is already available in process.env
+					timeoutValue = 5000; // accelerate resolution when PATH is already available in process.env
 				}
 
-				// Give up resolving shell env after some time, fallback to process.env gracefully
+				// Give up resolving shell env after some time, fallback to a plain copy of process.env gracefully
+				// (Note: process.env itself is a Node exotic proxy object that throws "An object could not be cloned" over Electron IPC)
 				const timeout = setTimeout(() => {
 					cts.dispose(true);
 					logService.warn('resolveShellEnv(): resolution timed out, falling back to process.env');
-					resolve(process.env);
+					resolve({ ...process.env });
 				}, timeoutValue);
 
 				// Resolve shell env and handle errors
@@ -87,7 +88,7 @@ export async function getResolvedShellEnv(configurationService: IConfigurationSe
 					resolve(await doResolveUnixShellEnv(logService, cts.token));
 				} catch (error) {
 					logService.warn('resolveShellEnv(): resolution failed, falling back to process.env', error);
-					resolve(process.env);
+					resolve({ ...process.env });
 				} finally {
 					clearTimeout(timeout);
 					cts.dispose();

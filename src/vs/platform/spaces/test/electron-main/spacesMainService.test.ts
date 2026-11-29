@@ -18,7 +18,7 @@ import { ILoadEvent, LoadReason } from '../../../window/electron-main/window.js'
 import { IOpenConfiguration, IWindowsMainService } from '../../../windows/electron-main/windows.js';
 import { IStateService } from '../../../state/node/state.js';
 import { ISingleFolderWorkspaceIdentifier } from '../../../workspace/common/workspace.js';
-import { ISpace, ISpacesSnapshot, SPACES_AUTO_ADOPT_SETTING, SPACES_RESTORE_ON_STARTUP_SETTING, SpaceOperationResult } from '../../common/spaces.js';
+import { ISpace, ISpacesSnapshot, SPACES_AUTO_ADOPT_SETTING, SPACES_ENABLED_SETTING, SPACES_RESOURCE_OPTIMIZATION_SETTING, SPACES_RESTORE_ON_STARTUP_SETTING, SpaceOperationResult } from '../../common/spaces.js';
 import { SpacesMainService } from '../../electron-main/spacesMainService.js';
 
 class FakeStateService implements IStateService {
@@ -87,6 +87,14 @@ class FakeBrowserWindow {
 		return this;
 	}
 
+	once(event: string, listener: (...args: unknown[]) => void): this {
+		const wrapper = (...args: unknown[]) => {
+			this.removeListener(event, wrapper);
+			listener(...args);
+		};
+		return this.on(event, wrapper);
+	}
+
 	removeListener(event: string, listener: (...args: unknown[]) => void): this {
 		this.listeners.get(event)?.delete(listener);
 		return this;
@@ -98,14 +106,25 @@ class FakeBrowserWindow {
 		}
 	}
 
+	closeCalls = 0;
+	restoreCalls = 0;
+	fullScreenState = false;
+	simpleFullScreenState = false;
+	close(): void { this.closeCalls++; }
 	isVisible(): boolean { return this.visible; }
 	isMinimized(): boolean { return this.minimized; }
+	restore(): void { this.minimized = false; this.visible = true; this.restoreCalls++; }
 	isMaximized(): boolean { return this.maximized; }
 	isDestroyed(): boolean { return this.destroyed; }
-	isFullScreen(): boolean { return false; }
-	isSimpleFullScreen(): boolean { return false; }
-	setFullScreen(_val: boolean): void {}
-	setSimpleFullScreen(_val: boolean): void {}
+	isFullScreen(): boolean { return this.fullScreenState; }
+	isSimpleFullScreen(): boolean { return this.simpleFullScreenState; }
+	setFullScreen(val: boolean): void {
+		this.fullScreenState = val;
+		if (!val) {
+			this.emit('leave-full-screen');
+		}
+	}
+	setSimpleFullScreen(val: boolean): void { this.simpleFullScreenState = val; }
 	show(): void { this.visible = true; }
 	showInactive(): void { this.visible = true; }
 	hide(): void { this.visible = false; }
@@ -120,11 +139,26 @@ class FakeCodeWindow {
 	readonly win: FakeBrowserWindow;
 	readonly isExtensionDevelopmentHost: boolean;
 	readonly isExtensionTestHost = false;
-	readonly config = { isSessionsWindow: false };
 	isFullScreen = false;
 	isReady = true;
-	ready(): Promise<any> { return Promise.resolve(this); }
+	remoteAuthority: string | undefined;
+	private readyPromise: Promise<FakeCodeWindow> | undefined;
+	private resolveReadyCallback: ((win: FakeCodeWindow) => void) | undefined;
+	ready(): Promise<FakeCodeWindow> { return this.readyPromise ?? Promise.resolve(this); }
+	makeUnready(): void {
+		this.isReady = false;
+		this.readyPromise = new Promise<FakeCodeWindow>(resolve => {
+			this.resolveReadyCallback = resolve;
+		});
+	}
+	signalReady(): void {
+		this.isReady = true;
+		this.resolveReadyCallback?.(this);
+		this.resolveReadyCallback = undefined;
+	}
 	openedWorkspace: ISingleFolderWorkspaceIdentifier | undefined;
+	backupPath: string | undefined;
+	readonly config: { isSessionsWindow: boolean; isInitialStartup?: boolean } = { isSessionsWindow: false };
 	focusCalls = 0;
 
 	private readonly _onWillFocus: Emitter<void>;
@@ -138,10 +172,11 @@ class FakeCodeWindow {
 	private readonly _onWillLoad: Emitter<ILoadEvent>;
 	readonly onWillLoad;
 
-	constructor(readonly id: number, folder: string | undefined, bounds: IBounds, store: Pick<DisposableStore, 'add'>, options?: { extensionDevelopmentHost?: boolean }) {
+	constructor(readonly id: number, folder: string | undefined, bounds: IBounds, store: Pick<DisposableStore, 'add'>, options?: { extensionDevelopmentHost?: boolean; remoteAuthority?: string }) {
 		this.win = new FakeBrowserWindow(bounds);
 		this.openedWorkspace = folder ? { id: folder, uri: URI.file(folder) } : undefined;
 		this.isExtensionDevelopmentHost = !!options?.extensionDevelopmentHost;
+		this.remoteAuthority = options?.remoteAuthority;
 		this._onWillFocus = store.add(new Emitter<void>());
 		this.onWillFocus = this._onWillFocus.event;
 		this._onDidRequestAttention = store.add(new Emitter<void>());
@@ -539,11 +574,11 @@ suite('SpacesMainService', () => {
 
 		// B should be hibernated (throttling true, state inactive message)
 		assert.ok(b.win.webContents.throttlingCalls.includes(true), 'B should be background-throttled');
-		assert.ok(b.sentMessages.some(m => m.channel === 'vscode:spaces:stateChange' && (m.args[0] as any)?.state === 'inactive'), 'B should receive inactive stateChange');
+		assert.ok(b.sentMessages.some(m => m.channel === 'vscode:spaces:stateChange' && (m.args[0] as { state?: string } | undefined)?.state === 'inactive'), 'B should receive inactive stateChange');
 
 		// A should be awakened (throttling false, state active message)
 		assert.ok(a.win.webContents.throttlingCalls.includes(false), 'A should have background throttling disabled');
-		assert.ok(a.sentMessages.some(m => m.channel === 'vscode:spaces:stateChange' && (m.args[0] as any)?.state === 'active'), 'A should receive active stateChange');
+		assert.ok(a.sentMessages.some(m => m.channel === 'vscode:spaces:stateChange' && (m.args[0] as { state?: string } | undefined)?.state === 'active'), 'A should receive active stateChange');
 	});
 
 	test('auto-adopts new windows when autoAdoptWindows setting is enabled', async () => {
@@ -562,10 +597,11 @@ suite('SpacesMainService', () => {
 
 	test('persists spaces state and restores saved spaces on startup', async () => {
 		await createTwoSpaces();
-		const saved = stateService.getItem<any>('spaces.state');
+		const saved = stateService.getItem<{ spaces: Array<{ isActive?: boolean; customName?: string }> }>('spaces.state');
 		assert.ok(saved);
 		assert.strictEqual(saved.spaces.length, 2);
 		assert.strictEqual(saved.spaces[1].isActive, true);
+		assert.strictEqual(saved.spaces[0].customName, undefined);
 
 		// Simulate fresh service startup with restoreOnStartup enabled
 		const restoreConfig = new TestConfigurationService();
@@ -590,5 +626,220 @@ suite('SpacesMainService', () => {
 		assert.strictEqual(restoreSnapshot.activeSpaceId, restoreSnapshot.spaces[0].id);
 		assert.strictEqual(win2.win.visible, true);
 		assert.strictEqual(win1.win.visible, false);
+
+		// Restored space without a custom name updates its name when loading a different folder
+		win2.fireWillLoad('/work/project-z');
+		assert.strictEqual((await restoreService.getSpaces(undefined)).spaces[0].name, 'project-z');
+	});
+
+	test('persists spaces state on shutdown even when quitRequested is true and preserves it during teardown', async () => {
+		const onBeforeShutdown = store.add(new Emitter<void>());
+		const onWillShutdown = store.add(new Emitter<void>());
+		const quitLifecycle = {
+			quitRequested: false,
+			onBeforeShutdown: onBeforeShutdown.event,
+			onWillShutdown: onWillShutdown.event
+		};
+		const quitWindows = new FakeWindowsMainService(store);
+		const quitState = new FakeStateService();
+		const quitService = store.add(new SpacesMainService(
+			quitWindows as unknown as IWindowsMainService,
+			{ getWindows: () => [] } as unknown as IAuxiliaryWindowsMainService,
+			{ args: { _: [] } } as unknown as IEnvironmentMainService,
+			quitLifecycle as unknown as ILifecycleMainService,
+			configurationService,
+			new NullLogService(),
+			quitState
+		));
+
+		const a = quitWindows.createWindow(1, '/work/project-a');
+		let b: FakeCodeWindow | undefined;
+		quitWindows.onOpen = () => [b = quitWindows.createWindow(2, '/work/project-b')];
+		await quitService.openFolderAsSpace(a.id, URI.file('/work/project-b'));
+		assert.ok(b);
+		b.win.setBounds({ x: 42, y: 84, width: 1400, height: 900 });
+
+		// Simulate quit flow: quitRequested becomes true before onBeforeShutdown/onWillShutdown
+		quitLifecycle.quitRequested = true;
+		onBeforeShutdown.fire();
+		onWillShutdown.fire();
+		quitWindows.closeWindow(b);
+		quitWindows.closeWindow(a);
+
+		const persisted = quitState.getItem<{ spaces: Array<{ name: string; isActive?: boolean }>; lastFrame?: { bounds: IBounds } }>('spaces.state');
+		assert.ok(persisted);
+		assert.deepStrictEqual(persisted.spaces.map(s => [s.name, s.isActive]), [['project-a', false], ['project-b', true]]);
+		assert.deepStrictEqual(persisted.lastFrame?.bounds, { x: 42, y: 84, width: 1400, height: 900 });
+	});
+
+	test('silent closeSpace closes background space without activating or flashing it', async () => {
+		const { a, b } = await createTwoSpaces();
+		const focusCallsBefore = a.focusCalls;
+
+		const result = await service.closeSpace(b.id, (await spaceOf(a)).id, { silent: true });
+
+		assert.strictEqual(result.result, SpaceOperationResult.Ok);
+		assert.strictEqual(a.win.closeCalls, 1);
+		assert.strictEqual(a.focusCalls, focusCallsBefore, 'should not focus background space during silent close');
+		assert.strictEqual(a.win.visible, false, 'should not show background space during silent close');
+		assert.strictEqual(await activeWindowId(), b.id);
+	});
+
+	test('preserves dirty empty window on startup using basename backup comparison', async () => {
+		const startupConfig = new TestConfigurationService();
+		await startupConfig.setUserConfiguration(SPACES_AUTO_ADOPT_SETTING, true);
+		const startupWindows = new FakeWindowsMainService(store);
+		const backupService = {
+			getEmptyWindowBackups: () => [{ backupFolder: 'backup-123' }]
+		};
+		const startupService = store.add(new SpacesMainService(
+			startupWindows as unknown as IWindowsMainService,
+			{ getWindows: () => [] } as unknown as IAuxiliaryWindowsMainService,
+			{ args: { _: [] } } as unknown as IEnvironmentMainService,
+			lifecycleMainService as unknown as ILifecycleMainService,
+			startupConfig,
+			new NullLogService(),
+			stateService,
+			backupService as unknown as import('../../../backup/electron-main/backup.js').IBackupMainService
+		));
+
+		const empty1 = new FakeCodeWindow(1, undefined, { x: 0, y: 0, width: 800, height: 600 }, store);
+		empty1.config.isInitialStartup = true;
+		startupWindows.windows.set(1, empty1);
+		(startupWindows as unknown as { _onDidOpenWindow: Emitter<FakeCodeWindow> })._onDidOpenWindow.fire(empty1);
+
+		const dirtyEmpty2 = new FakeCodeWindow(2, undefined, { x: 0, y: 0, width: 800, height: 600 }, store);
+		dirtyEmpty2.config.isInitialStartup = true;
+		dirtyEmpty2.backupPath = '/tmp/Backups/backup-123';
+		startupWindows.windows.set(2, dirtyEmpty2);
+		(startupWindows as unknown as { _onDidOpenWindow: Emitter<FakeCodeWindow> })._onDidOpenWindow.fire(dirtyEmpty2);
+
+		assert.strictEqual(dirtyEmpty2.win.closeCalls, 0, 'dirty empty window must not be closed as duplicate');
+		assert.strictEqual((await startupService.getSpaces(undefined)).spaces.length, 2);
+	});
+
+	test('revealCurrentSpace(undefined) reveals active Space and restores minimized windows on Dock activate', async () => {
+		const { b } = await createTwoSpaces();
+		b.win.visible = false;
+		b.win.minimized = true;
+
+		await service.revealCurrentSpace(undefined);
+
+		assert.strictEqual(b.win.restoreCalls, 1);
+		assert.strictEqual(b.win.minimized, false);
+		assert.strictEqual(b.win.visible, true);
+	});
+
+	test('skips setBackgroundThrottling for remoteAuthority SSH Spaces and honors resourceOptimization setting', async () => {
+		const sshWin = new FakeCodeWindow(1, undefined, { x: 0, y: 0, width: 1000, height: 700 }, store, { remoteAuthority: 'ssh-remote+prod' });
+		windowsMainService.windows.set(1, sshWin);
+		await service.addCurrentWindowAsSpace(sshWin.id);
+
+		const localWin = new FakeCodeWindow(2, '/work/local-b', { x: 0, y: 0, width: 1000, height: 700 }, store);
+		windowsMainService.windows.set(2, localWin);
+		windowsMainService.onOpen = () => [localWin];
+		await service.openFolderAsSpace(sshWin.id, URI.file('/work/local-b'));
+
+		// SSH Space was backgrounded by opening local-b: throttling must remain false
+		assert.ok(!sshWin.win.webContents.throttlingCalls.includes(true), 'SSH Space must not enable background timer throttling');
+		assert.ok(sshWin.sentMessages.some(m => m.channel === 'vscode:spaces:stateChange' && (m.args[0] as { state?: string } | undefined)?.state === 'inactive'));
+
+		// Disabling resourceOptimization prevents throttling on subsequent local switches too
+		await configurationService.setUserConfiguration(SPACES_RESOURCE_OPTIMIZATION_SETTING, false);
+		await service.switchToSpace(localWin.id, (await spaceOf(sshWin)).id);
+		assert.ok(!localWin.win.webContents.throttlingCalls.includes(true), 'Local Space should not be throttled when resourceOptimization is false');
+	});
+
+	test('preserves simple full-screen state across Space switches', async () => {
+		const { a, b } = await createTwoSpaces();
+		b.win.setSimpleFullScreen(true);
+		b.isFullScreen = true;
+
+		await service.switchToSpace(b.id, (await spaceOf(a)).id);
+		assert.strictEqual(b.win.isSimpleFullScreen(), false, 'backgrounded Space should exit simple fullscreen while hidden');
+
+		await service.switchToSpace(a.id, (await spaceOf(b)).id);
+		assert.strictEqual(b.win.isSimpleFullScreen(), true, 'returned Space should restore simple fullscreen');
+	});
+
+	test('handles 50 rapid hibernate/awaken toggles before window ready without duplicate stateChange IPC', async () => {
+		const a = windowsMainService.createWindow(1, '/work/project-a');
+		const b = new FakeCodeWindow(2, '/work/project-b', { x: 0, y: 0, width: 1000, height: 700 }, store);
+		b.makeUnready();
+		windowsMainService.windows.set(2, b);
+		windowsMainService.onOpen = () => [b];
+
+		await service.openFolderAsSpace(a.id, URI.file('/work/project-b'));
+		const spaceA = await spaceOf(a);
+		const spaceB = await spaceOf(b);
+
+		for (let i = 0; i < 25; i++) {
+			await service.switchToSpace(b.id, spaceA.id);
+			await service.switchToSpace(a.id, spaceB.id);
+		}
+		await service.switchToSpace(b.id, spaceA.id);
+
+		const messagesBeforeReady = b.sentMessages.length;
+		b.signalReady();
+		await new Promise<void>(resolve => setTimeout(resolve, 20));
+
+		const newInactiveMsgs = b.sentMessages.slice(messagesBeforeReady).filter(m => (m.args[0] as { state?: string } | undefined)?.state === 'inactive');
+		assert.strictEqual(newInactiveMsgs.length, 1, 'should emit exactly one inactive stateChange for the latest hibernation generation');
+	});
+
+	test('sanitizes stale CLI remote flags and deduplicates concurrent openFolderAsSpace calls', async () => {
+		const envWithRemote = { args: { _: ['/old/path'], remote: 'ssh-remote+stale', wait: true } };
+		const dedupWindows = new FakeWindowsMainService(store);
+		const dedupService = store.add(new SpacesMainService(
+			dedupWindows as unknown as IWindowsMainService,
+			{ getWindows: () => [] } as unknown as IAuxiliaryWindowsMainService,
+			envWithRemote as unknown as IEnvironmentMainService,
+			lifecycleMainService as unknown as ILifecycleMainService,
+			configurationService,
+			new NullLogService(),
+			new FakeStateService()
+		));
+
+		const a = dedupWindows.createWindow(1, '/work/project-a');
+		let createdCount = 0;
+		dedupWindows.onOpen = () => {
+			createdCount++;
+			return [dedupWindows.createWindow(2, '/work/project-b')];
+		};
+
+		const targetUri = URI.file('/work/project-b');
+		const [r1, r2] = await Promise.all([
+			dedupService.openFolderAsSpace(a.id, targetUri),
+			dedupService.openFolderAsSpace(a.id, targetUri)
+		]);
+
+		assert.strictEqual(createdCount, 1, 'concurrent open calls for the same folder should be deduplicated');
+		assert.strictEqual(r1.result, SpaceOperationResult.Ok);
+		assert.strictEqual(r2.result, SpaceOperationResult.Ok);
+		assert.strictEqual(dedupWindows.openCalls[0].cli.remote, undefined);
+		assert.strictEqual(dedupWindows.openCalls[0].cli.wait, undefined);
+		assert.deepStrictEqual(dedupWindows.openCalls[0].cli._, []);
+	});
+
+	test('recovers safely from malformed persisted spaces.state and honors spaces.enabled = false', async () => {
+		const badState = new FakeStateService();
+		badState.setItem('spaces.state', { spaces: [{ bad: true }, null, { name: 42 }], lastFrame: { bounds: { width: -1 } } });
+		const disabledConfig = new TestConfigurationService();
+		await disabledConfig.setUserConfiguration(SPACES_ENABLED_SETTING, false);
+
+		const guardedWindows = new FakeWindowsMainService(store);
+		const guardedService = store.add(new SpacesMainService(
+			guardedWindows as unknown as IWindowsMainService,
+			{ getWindows: () => [] } as unknown as IAuxiliaryWindowsMainService,
+			{ args: { _: [] } } as unknown as IEnvironmentMainService,
+			lifecycleMainService as unknown as ILifecycleMainService,
+			disabledConfig,
+			new NullLogService(),
+			badState
+		));
+
+		guardedWindows.createWindow(1, '/work/project-a');
+		guardedWindows.createWindow(2, '/work/project-b');
+		assert.strictEqual((await guardedService.getSpaces(undefined)).spaces.length, 0, 'should not auto-adopt windows when spaces.enabled is false');
 	});
 });

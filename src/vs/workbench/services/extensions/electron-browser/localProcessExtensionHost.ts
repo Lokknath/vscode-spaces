@@ -355,7 +355,7 @@ export class NativeLocalProcessExtensionHost extends Disposable implements IExte
 			const timeoutMs = 60000;
 			startupTimeoutHandle = setTimeout(() => {
 				// Suppress false alarm warning if window is currently inactive in Spaces
-				if (typeof document !== 'undefined' && document.body.classList.contains('spaces-inactive')) {
+				if (typeof globalThis.document !== 'undefined' && globalThis.document.body?.classList.contains('spaces-inactive')) {
 					return;
 				}
 

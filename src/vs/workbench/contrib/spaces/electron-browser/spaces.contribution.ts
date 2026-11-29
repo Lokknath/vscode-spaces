@@ -4,12 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import './media/spaces.css';
-import { $, addDisposableListener, append, EventType } from '../../../../base/browser/dom.js';
+import { $, append, isHTMLElement } from '../../../../base/browser/dom.js';
+import { mainWindow } from '../../../../base/browser/window.js';
 import { BaseActionViewItem, IBaseActionViewItemOptions } from '../../../../base/browser/ui/actionbar/actionViewItems.js';
 import { getDefaultHoverDelegate } from '../../../../base/browser/ui/hover/hoverDelegateFactory.js';
 import { IAction } from '../../../../base/common/actions.js';
 import { Codicon } from '../../../../base/common/codicons.js';
-import { Disposable, DisposableStore, MutableDisposable } from '../../../../base/common/lifecycle.js';
+import { Disposable, DisposableMap, DisposableStore, MutableDisposable } from '../../../../base/common/lifecycle.js';
 import { ThemeIcon } from '../../../../base/common/themables.js';
 import { localize } from '../../../../nls.js';
 import { IActionViewItemService } from '../../../../platform/actions/browser/actionViewItemService.js';
@@ -19,6 +20,7 @@ import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '.
 import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
+import { IKeybindingService } from '../../../../platform/keybinding/common/keybinding.js';
 import { INativeHostService } from '../../../../platform/native/common/native.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { ipcRenderer } from '../../../../base/parts/sandbox/electron-browser/globals.js';
@@ -58,7 +60,7 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 			type: 'boolean',
 			default: true,
 			tags: ['experimental'],
-			markdownDescription: localize('spaces.resourceOptimization', "Optimizes resource consumption of inactive Spaces by suspending GPU compositing, pausing animations, and trimming idle V8 memory.")
+			markdownDescription: localize('spaces.resourceOptimization', "Throttles Chromium timers and animations in hidden local Spaces (`setBackgroundThrottling` and CSS animation suspension) while keeping terminals and extension hosts alive.")
 		},
 		[SPACES_AUTO_ADOPT_SETTING]: {
 			type: 'boolean',
@@ -155,7 +157,8 @@ class SpacesTitleBarWidget extends BaseActionViewItem {
 		options: IBaseActionViewItemOptions | undefined,
 		@ISpacesService private readonly spacesService: ISpacesService,
 		@INativeHostService private readonly nativeHostService: INativeHostService,
-		@IHoverService private readonly hoverService: IHoverService
+		@IHoverService private readonly hoverService: IHoverService,
+		@IKeybindingService private readonly keybindingService: IKeybindingService
 	) {
 		super(undefined, action, options);
 	}
@@ -166,27 +169,29 @@ class SpacesTitleBarWidget extends BaseActionViewItem {
 		container.classList.add('spaces-titlebar-widget');
 		container.setAttribute('role', 'button');
 		container.setAttribute('aria-haspopup', 'listbox');
-		this._register(this.hoverService.setupManagedHover(getDefaultHoverDelegate('element'), container, localize('spaces.titleBarHover', "Spaces (Cmd+Alt+S) • Previous: Cmd+Alt+Tab • New: Cmd+Alt+N • Cheatsheet: Cmd+Alt+/")));
+
+		const switchKb = this.keybindingService.lookupKeybinding(SpacesCommandId.SwitchSpace)?.getLabel() ?? 'Cmd+Alt+S';
+		const prevKb = this.keybindingService.lookupKeybinding(SpacesCommandId.TogglePreviousSpace)?.getLabel() ?? 'Cmd+Alt+Tab';
+		const newKb = this.keybindingService.lookupKeybinding(SpacesCommandId.NewEmptySpace)?.getLabel() ?? 'Cmd+Alt+N';
+		const cheatsheetKb = this.keybindingService.lookupKeybinding(SpacesCommandId.ShowSpacesShortcuts)?.getLabel() ?? 'Cmd+Alt+/';
+		this._register(this.hoverService.setupManagedHover(
+			getDefaultHoverDelegate('element'),
+			container,
+			localize('spaces.titleBarHoverDynamic', "Spaces ({0}) • Previous: {1} • New: {2} • Cheatsheet: {3}", switchKb, prevKb, newKb, cheatsheetKb)
+		));
 
 		append(container, $(`span.spaces-titlebar-widget-icon${ThemeIcon.asCSSSelector(Codicon.window)}`));
 		this.labelElement = append(container, $('span.spaces-titlebar-widget-label'));
 		this.attentionElement = append(container, $(`span.spaces-titlebar-widget-attention${ThemeIcon.asCSSSelector(Codicon.bellDot)}`));
 		append(container, $(`span.spaces-titlebar-widget-chevron${ThemeIcon.asCSSSelector(Codicon.chevronDown)}`));
 
-		const plusElement = append(container, $(`span.spaces-titlebar-widget-plus${ThemeIcon.asCSSSelector(Codicon.plus)}`));
-		plusElement.title = localize('spaces.newSpaceTooltip', "New Empty Space (Cmd+Alt+N)");
-		plusElement.setAttribute('role', 'button');
-		plusElement.setAttribute('tabindex', '0');
-		plusElement.setAttribute('aria-label', localize('spaces.newSpaceTooltip', "New Empty Space (Cmd+Alt+N)"));
-		this._register(addDisposableListener(plusElement, EventType.CLICK, (e: MouseEvent) => {
-			e.stopPropagation();
-			e.preventDefault();
-			this.spacesService.createEmptySpace();
-		}));
-
 		this.update(undefined);
 		this._register(this.spacesService.onDidChangeSpaces(snapshot => this.update(snapshot)));
-		this.spacesService.getSpaces().then(snapshot => this.update(snapshot));
+		this.spacesService.getSpaces().then(snapshot => {
+			if (!this._store.isDisposed) {
+				this.update(snapshot);
+			}
+		});
 	}
 
 	private update(snapshot: ISpacesSnapshot | undefined): void {
@@ -233,6 +238,7 @@ class SpacesStatusContribution extends Disposable implements IWorkbenchContribut
 
 	private snapshot: ISpacesSnapshot | undefined;
 	private shutdownRequested = false;
+	private isInactiveState: boolean | undefined;
 
 	constructor(
 		@ISpacesService private readonly spacesService: ISpacesService,
@@ -262,7 +268,8 @@ class SpacesStatusContribution extends Disposable implements IWorkbenchContribut
 		if (!this.configurationService.getValue<boolean>(SPACES_ENABLED_SETTING)) {
 			this.enablementListeners.clear();
 			this.statusEntry.clear();
-			document.body.classList.remove('spaces-inactive');
+			this.isInactiveState = undefined;
+			mainWindow.document.body.classList.remove('spaces-inactive');
 			return;
 		}
 
@@ -271,15 +278,20 @@ class SpacesStatusContribution extends Disposable implements IWorkbenchContribut
 		}
 
 		const store = this.enablementListeners.value = new DisposableStore();
+		const terminalDisposables = store.add(new DisposableMap<ITerminalInstance, DisposableStore>());
 
 		store.add(this.spacesService.onDidChangeSpaces(snapshot => this.updateStatus(snapshot)));
-		this.spacesService.getSpaces().then(snapshot => this.updateStatus(snapshot));
+		this.spacesService.getSpaces().then(snapshot => {
+			if (!this._store.isDisposed && this.enablementListeners.value === store) {
+				this.updateStatus(snapshot);
+			}
+		});
 
 		// Hook direct stateChange IPC from main process for zero-latency awakening
 		const onStateChange = (_event: unknown, ...args: unknown[]) => {
 			const data = args[0] as { state: string } | undefined;
 			if (data) {
-				this.handleStateChange(data.state === 'active');
+				this.handleStateChange(data.state === 'active', true);
 			}
 		};
 		ipcRenderer.on('vscode:spaces:stateChange', onStateChange);
@@ -287,13 +299,21 @@ class SpacesStatusContribution extends Disposable implements IWorkbenchContribut
 
 		// Hook terminal bell & agent attention needed when inactive
 		const hookTerminal = (instance: ITerminalInstance) => {
-			store.add(instance.statusList.onDidAddStatus(status => {
+			if (terminalDisposables.has(instance)) {
+				return;
+			}
+			const termStore = new DisposableStore();
+			termStore.add(instance.statusList.onDidAddStatus(status => {
 				if (status.id === TerminalStatus.Bell || status.id === TerminalStatus.ShellIntegrationAttentionNeeded) {
 					if (getCurrentSpace(this.snapshot, this.nativeHostService.windowId)?.state === 'inactive') {
 						this.spacesService.requestAttention();
 					}
 				}
 			}));
+			termStore.add(instance.onDisposed(() => {
+				terminalDisposables.deleteAndDispose(instance);
+			}));
+			terminalDisposables.set(instance, termStore);
 		};
 		for (const instance of this.terminalService.instances) {
 			hookTerminal(instance);
@@ -318,31 +338,39 @@ class SpacesStatusContribution extends Disposable implements IWorkbenchContribut
 		}));
 	}
 
-	private handleStateChange(isActive: boolean): void {
+	private handleStateChange(isActive: boolean, fromSwitch: boolean): void {
 		const optimizationEnabled = this.configurationService.getValue<boolean>(SPACES_RESOURCE_OPTIMIZATION_SETTING) ?? true;
-		document.body.classList.toggle('spaces-inactive', !isActive && optimizationEnabled);
+		mainWindow.document.body.classList.toggle('spaces-inactive', !isActive && optimizationEnabled);
 
-		if (isActive) {
+		const wasInactive = this.isInactiveState === true;
+		this.isInactiveState = !isActive;
+
+		if (isActive && (fromSwitch || wasInactive)) {
 			// Refresh terminals so background output from AI agents or builds is cleanly rendered
 			if (this.configurationService.getValue<boolean>(SPACES_REFRESH_TERMINALS_SETTING) ?? true) {
 				for (const instance of this.terminalService.instances) {
 					if (instance.isVisible) {
-						const lastDimensions = (instance as any)._lastLayoutDimensions;
-						if (lastDimensions) {
-							instance.layout(lastDimensions);
+						const domEl = instance.domElement;
+						if (domEl && domEl.clientWidth > 0 && domEl.clientHeight > 0) {
+							instance.layout({ width: domEl.clientWidth, height: domEl.clientHeight });
 						}
-						const xterm = (instance as any).xterm;
-						if (xterm?.raw?.refresh) {
+						const xterm = instance.xterm;
+						if (xterm) {
 							xterm.raw.refresh(0, xterm.raw.rows - 1);
+							xterm.forceRedraw();
+							xterm.refresh();
 						}
-						xterm?.refresh?.();
 					}
 				}
 			}
 
-			// Restore focus to active editor
-			if (this.configurationService.getValue<boolean>(SPACES_FOCUS_EDITOR_SETTING) ?? true) {
-				this.editorGroupsService.activeGroup?.focus();
+			// Restore focus to active editor only on Space switch if focus isn't already inside a terminal/widget
+			if (fromSwitch && (this.configurationService.getValue<boolean>(SPACES_FOCUS_EDITOR_SETTING) ?? true)) {
+				const activeEl = mainWindow.document.activeElement;
+				const inTerminal = isHTMLElement(activeEl) && !!activeEl.closest('.terminal-wrapper, .xterm');
+				if (!inTerminal) {
+					this.editorGroupsService.activeGroup?.focus();
+				}
 			}
 		}
 	}
@@ -356,7 +384,7 @@ class SpacesStatusContribution extends Disposable implements IWorkbenchContribut
 
 		const current = getCurrentSpace(snapshot, this.nativeHostService.windowId);
 		const isInactive = current?.state === 'inactive';
-		this.handleStateChange(!isInactive);
+		this.handleStateChange(!isInactive, false);
 
 		const attentionCount = getAttentionCount(snapshot);
 		const text = attentionCount > 0

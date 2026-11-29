@@ -225,6 +225,7 @@ export class SpacesModel extends Disposable {
 		return {
 			id: space.id,
 			name: space.customName ?? getDefaultSpaceName(space.workspace, space.emptyIndex),
+			customName: space.customName,
 			windowId: space.windowId,
 			workspace: space.workspace,
 			createdAt: space.createdAt,

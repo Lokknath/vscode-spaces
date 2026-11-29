@@ -34,10 +34,12 @@ When you connect to an SSH Space:
   - On Space switch, `SpacesContribution` immediately calls `xterm.raw.refresh(0, xterm.raw.rows - 1)` alongside layout updates.
   - Forces an immediate DOM and canvas redraw of the terminal viewport, providing instantaneous interactive rendering without lag.
 
-### 2.4 macOS Shell Environment Resolution Acceleration
-- **Problem**: Spawning remote processes could hang for up to 10 seconds waiting for `resolveShellEnv()` on complex macOS shell configurations.
+### 2.4 macOS Shell Environment & Bundled CLI Handling
+- **Problem**: Spawning remote processes could hang up to 10 seconds waiting for `resolveShellEnv()`, fall back to un-clonable `process.env` proxies across Electron IPC, or misparse `code-spaces --remote` arguments under `VSCODE_DEV=1` positional app-path stripping. Additionally, Chromium background throttling on hidden SSH windows can starve remote WebSocket keepalives.
 - **Spaces Solution**:
-  - Lowered the fallback timeout to 2.5 seconds when `process.env.PATH` is populated, avoiding delays during extension host bootstrapping.
+  - Resolves `{ ...process.env }` plain copies safely on shell-env timeout (`5000` ms when `PATH` is set).
+  - Sets `VSCODE_SPACES_BUNDLED=1` in the bundled `.app` bootstrap so `--remote ssh-remote+<host> <path>` preserves both the authority and folder path.
+  - Skips Chromium `setBackgroundThrottling(true)` on remote-authority Spaces so background SSH tunnels stay healthy across Space switches.
 
 ---
 

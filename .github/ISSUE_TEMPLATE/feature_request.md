@@ -1,14 +1,19 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
+about: Suggest an improvement or new capability for VS Code Spaces
 title: ''
 labels: ''
 assignees: ''
 
 ---
 
-<!-- ⚠️⚠️ Do Not Delete This! feature_request_template ⚠️⚠️ -->
-<!-- Please read our Rules of Conduct: https://opensource.microsoft.com/codeofconduct/ -->
-<!-- Please search existing issues to avoid creating duplicates. -->
+<!-- Please search existing issues at https://github.com/Lokknath/vscode-spaces/issues first. -->
 
-<!-- Describe the feature you'd like. -->
+**Summary**
+<!-- Clear description of what you would like to add or improve. -->
+
+**Use Case**
+<!-- Describe how this improves multi-workspace / Spaces workflows. -->
+
+**Proposed Behavior**
+<!-- Optional UI, shortcut, command, or configuration details. -->

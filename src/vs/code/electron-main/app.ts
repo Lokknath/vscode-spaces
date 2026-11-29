@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app, BrowserWindow, desktopCapturer, Details, globalShortcut, GPUFeatureStatus, powerMonitor, protocol, screen as electronScreen, session, Session, systemPreferences, WebFrameMain } from 'electron';
+import { app, BrowserWindow, desktopCapturer, Details, globalShortcut, GPUFeatureStatus, powerMonitor, protocol, screen as electronScreen, session, Session, systemPreferences, webContents, WebFrameMain } from 'electron';
 import { addUNCHostToAllowlist, disableUNCAccessRestrictions } from '../../base/node/unc.js';
 import { validatedIpcMain } from '../../base/parts/ipc/electron-main/ipcMain.js';
 import { hostname, release } from 'os';
@@ -380,15 +380,52 @@ export class CodeApplication extends Disposable {
 		};
 
 		const isAllowedVsCodeFileRequest = (details: Electron.OnBeforeRequestListenerDetails): boolean => {
-			// Embedded webviews (running inside vscode-webview://) are isolated
-			// and not permitted to directly request raw vscode-file:// resources.
-			// All other contexts (main windows, background spaces, Web Workers,
-			// utility processes, and extension hosts) are legitimate VS Code contexts.
+			// Embedded webviews (running inside vscode-webview://) and external web pages
+			// are isolated and not permitted to directly request raw vscode-file:// resources.
 			let frame: WebFrameMain | null | undefined = details.frame;
+			let hasFrame = false;
 			for (; frame; frame = frame.parent) {
-				if (frame.isDestroyed() || frame.url.startsWith(`${Schemas.vscodeWebview}://`)) {
+				hasFrame = true;
+				if (frame.isDestroyed()) {
 					return false;
 				}
+				const url = frame.url;
+				if (url.startsWith(`${Schemas.vscodeWebview}://`)) {
+					return false;
+				}
+				if (url && url !== 'about:blank' && !url.startsWith(`${Schemas.vscodeFileResource}://`) && !url.startsWith('devtools://')) {
+					return false;
+				}
+			}
+
+			const webContentsId = (details as { webContentsId?: number }).webContentsId;
+			if (typeof webContentsId === 'number') {
+				const targetWebContents = webContents.fromId(webContentsId);
+				if (targetWebContents && !targetWebContents.isDestroyed()) {
+					const wcUrl = targetWebContents.getURL();
+					if (wcUrl.startsWith(`${Schemas.vscodeWebview}://`)) {
+						return false;
+					}
+					return true;
+				}
+			}
+
+			if (hasFrame) {
+				// Frame passed ancestor origin checks; verify it belongs to a known WebContents or internal context
+				const frameProcessId = details.frame!.processId;
+				for (const wc of webContents.getAllWebContents()) {
+					if (!wc.isDestroyed() && wc.mainFrame.processId === frameProcessId) {
+						return !wc.getURL().startsWith(`${Schemas.vscodeWebview}://`);
+					}
+				}
+				return details.frame!.url.startsWith(`${Schemas.vscodeFileResource}://`);
+			}
+
+			// Non-frame contexts (Web Workers, SharedWorkers, dynamic module fetches):
+			// block requests whose referrer comes from an isolated webview or external origin.
+			const referrer = details.referrer;
+			if (referrer && !referrer.startsWith(`${Schemas.vscodeFileResource}://`) && !referrer.startsWith('devtools://')) {
+				return false;
 			}
 
 			return true;

@@ -362,7 +362,7 @@ export function useNativeFullScreen(configurationService: IConfigurationService)
 		return windowConfig.nativeFullScreen;
 	}
 
-	return false; // Default to simple full-screen in Spaces to prevent macOS creating isolated spaces and crashing on window transitions
+	return true; // Default to native full-screen on macOS so green-button fullscreen and custom titlebars work cleanly; Spaces exits native fullscreen safely before hiding.
 }
 
 

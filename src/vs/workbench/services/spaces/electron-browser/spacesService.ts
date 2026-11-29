@@ -10,7 +10,7 @@ import { ProxyChannel } from '../../../../base/parts/ipc/common/ipc.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
 import { IMainProcessService } from '../../../../platform/ipc/common/mainProcessService.js';
 import { INativeHostService } from '../../../../platform/native/common/native.js';
-import { ISpaceOperationResult, ISpacesService, ISpacesSnapshot, SPACES_CHANNEL_NAME } from '../../../../platform/spaces/common/spaces.js';
+import { ICloseSpaceOptions, ISpaceOperationResult, ISpacesService, ISpacesSnapshot, SPACES_CHANNEL_NAME } from '../../../../platform/spaces/common/spaces.js';
 
 export class SpacesService implements ISpacesService {
 
@@ -41,7 +41,7 @@ export class SpacesService implements ISpacesService {
 	openWorkspaceAsSpace(workspaceUri: UriComponents): Promise<ISpaceOperationResult> { return this.proxy.openWorkspaceAsSpace(workspaceUri); }
 	addCurrentWindowAsSpace(): Promise<ISpaceOperationResult> { return this.proxy.addCurrentWindowAsSpace(); }
 	switchToSpace(spaceId: string): Promise<ISpaceOperationResult> { return this.proxy.switchToSpace(spaceId); }
-	closeSpace(spaceId: string): Promise<ISpaceOperationResult> { return this.proxy.closeSpace(spaceId); }
+	closeSpace(spaceId: string, options?: ICloseSpaceOptions): Promise<ISpaceOperationResult> { return this.proxy.closeSpace(spaceId, options); }
 	renameSpace(spaceId: string, name: string): Promise<ISpaceOperationResult> { return this.proxy.renameSpace(spaceId, name); }
 	revealCurrentSpace(): Promise<void> { return this.proxy.revealCurrentSpace(); }
 	requestAttention(): Promise<void> { return this.proxy.requestAttention(); }

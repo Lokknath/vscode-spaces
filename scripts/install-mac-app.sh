@@ -9,22 +9,28 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_DIR="/Applications/VS Code Spaces.app"
 USER_APP_DIR="$HOME/Applications/VS Code Spaces.app"
 
-echo "==> 1. Ensuring Spaces icon is generated..."
+echo "==> 1. Verifying compiled client & built-in extensions..."
+if [ ! -f "$ROOT/out/main.js" ]; then
+    echo "Compiling client core (out/main.js missing)..."
+    (cd "$ROOT" && npm run transpile-client)
+fi
+if [ ! -f "$ROOT/extensions/typescript-language-features/out/extension.js" ] || [ ! -f "$ROOT/extensions/microsoft-authentication/out/extension.js" ] || [ ! -f "$ROOT/extensions/terminal-suggest/out/terminalSuggestMain.js" ]; then
+    echo "Compiling built-in extensions (out/*.js missing)..."
+    (cd "$ROOT" && npm run build-fast-extensions)
+fi
+
+echo "==> 2. Ensuring Spaces icon is generated..."
 if [ ! -f "$ROOT/resources/darwin/CodeSpaces.icns" ]; then
     python3 "$ROOT/resources/darwin/generate-spaces-icon.py"
 fi
 
-echo "==> 2. Preparing /Applications/VS Code Spaces.app..."
+echo "==> 3. Preparing /Applications/VS Code Spaces.app..."
 TARGET_DIR="$APP_DIR"
 if [ ! -w "/Applications" ]; then
     echo "Notice: /Applications is not directly writable, falling back to $USER_APP_DIR"
     mkdir -p "$HOME/Applications"
     TARGET_DIR="$USER_APP_DIR"
 fi
-
-rm -rf "$TARGET_DIR"
-mkdir -p "$TARGET_DIR/Contents/MacOS"
-mkdir -p "$TARGET_DIR/Contents/Resources"
 
 # Locate source Electron app bundle
 ELECTRON_APP="$ROOT/.build/electron/VS Code Spaces.app"
@@ -37,22 +43,28 @@ if [ ! -d "$ELECTRON_APP" ]; then
     exit 1
 fi
 
-echo "==> 2. Installing native VS Code Spaces.app from $ELECTRON_APP..."
+echo "==> 4. Installing native VS Code Spaces.app from $ELECTRON_APP..."
 rm -rf "$TARGET_DIR"
 cp -R "$ELECTRON_APP" "$TARGET_DIR"
 
 # Copy custom Spaces icon
 cp "$ROOT/resources/darwin/CodeSpaces.icns" "$TARGET_DIR/Contents/Resources/CodeSpaces.icns"
 
-# Configure Info.plist with Spaces identity
+# Configure Info.plist with Spaces identity, URL schemes, and document types
 PLIST="$TARGET_DIR/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleName VS Code Spaces" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleName string \"VS Code Spaces\"" "$PLIST"
-/usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName VS Code Spaces" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string \"VS Code Spaces\"" "$PLIST"
-/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.visualstudio.code.spaces" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string com.visualstudio.code.spaces" "$PLIST"
-/usr/libexec/PlistBuddy -c "Set :CFBundleIconFile CodeSpaces.icns" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string CodeSpaces.icns" "$PLIST"
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.145.0" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.145.0" "$PLIST"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion 1.145.0" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 1.145.0" "$PLIST"
-/usr/libexec/PlistBuddy -c "Set :NSSupportsAutomaticGraphicsSwitching true" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :NSSupportsAutomaticGraphicsSwitching bool true" "$PLIST"
+EXEC_NAME="$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PLIST" 2>/dev/null || echo "VS Code Spaces")"
+if [ -f "$ROOT/resources/darwin/Info.spaces.plist" ]; then
+    cp "$ROOT/resources/darwin/Info.spaces.plist" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $EXEC_NAME" "$PLIST"
+else
+    /usr/libexec/PlistBuddy -c "Set :CFBundleName VS Code Spaces" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleName string \"VS Code Spaces\"" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName VS Code Spaces" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string \"VS Code Spaces\"" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.visualstudio.code.spaces" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string com.visualstudio.code.spaces" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile CodeSpaces.icns" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string CodeSpaces.icns" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.145.0" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.145.0" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 1.145.0" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 1.145.0" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :NSSupportsAutomaticGraphicsSwitching true" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :NSSupportsAutomaticGraphicsSwitching bool true" "$PLIST"
+fi
 
 # Configure application root with clean bootstrap loader (avoiding external symlinks that break macOS codesign)
 rm -f "$TARGET_DIR/Contents/Resources/default_app.asar"
@@ -71,6 +83,7 @@ cat << EOF > "$TARGET_DIR/Contents/Resources/app/bootstrap.js"
 const path = require('path');
 const appRoot = '$ROOT';
 process.env.VSCODE_DEV = '1';
+process.env.VSCODE_SPACES_BUNDLED = '1';
 import(path.join(appRoot, 'out/main.js'));
 EOF
 
